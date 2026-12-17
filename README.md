@@ -77,6 +77,8 @@ php artisan vendor:publish --tag=log-central-config
 | `CENTRAL_LOG_API_RESPONSE` | `all` | Response bodies to include: `all`, `failed` (4xx/5xx only), or `none` |
 | `CENTRAL_LOG_API_PAYLOAD` | `all` | Request payloads to include: `all`, `failed` (4xx/5xx only), or `none` |
 | `CENTRAL_LOG_QUEUE` | default queue | Queue name for shipping jobs |
+| `CENTRAL_LOG_BUFFER` | — | Redis connection to buffer log entries and API records in; empty queues a job per request ([Busy apps](#busy-apps-buffer-in-redis)) |
+| `CENTRAL_LOG_BUFFER_SECONDS` | `60` | How long buffered entries wait before one job ships them |
 | `CENTRAL_LOG_PACKAGES` | `true` | Send the installed package versions once a day for vulnerability checks |
 | `CENTRAL_LOG_VERIFY_SSL` | `true` | Set `false` only for a local or self-signed Log Central server |
 | `CENTRAL_LOG_ENABLED` | `true` | Master switch (set `false` in testing) |
@@ -91,6 +93,18 @@ Shipping only happens when `CENTRAL_LOG_ENABLED` is true **and** both the URL an
 - **Failed deliveries are retried.** If Log Central cannot be reached or answers with a server error, the job tries again after 10s, 30s, 60s and 120s, so a short outage loses nothing. After the fifth failure the batch is dropped quietly. A wrong URL or project key is not retried: the job goes to `failed_jobs` so you can see it.
 - **The shipper never reports itself.** Exceptions thrown inside the package are filtered out before dispatch, so a broken Log Central can't loop telemetry back into itself.
 - **Oversized fields are capped.** Any single field over 256 KB is replaced with a marker plus a 16 KB preview; API response and payload bodies are truncated to 4 KB.
+
+### Busy apps: buffer in Redis
+
+Each request queues its own shipping job by default. On a busy app, set `CENTRAL_LOG_BUFFER=default` (any Redis connection) to batch them instead:
+
+- Each request makes one cheap Redis call instead of queueing a job.
+- One `DrainBuffer` job per `CENTRAL_LOG_BUFFER_SECONDS` window ships what has collected, in batches of up to 1,000.
+- The drain runs on `CENTRAL_LOG_QUEUE`, the same queue and worker as the shipping jobs.
+- Redis keeps at most the newest 50,000 entries of each kind if nothing drains.
+- If Redis fails, entries fall back to a job per request.
+
+Errors are never buffered.
 
 ## What gets captured
 

@@ -5,6 +5,7 @@ namespace Webimpian\LogCentral\Logging;
 use Monolog\Handler\AbstractProcessingHandler;
 use Monolog\LogRecord;
 use Webimpian\LogCentral\Jobs\ShipLogBatch;
+use Webimpian\LogCentral\Support\Buffer;
 use Webimpian\LogCentral\Support\ErrorPayload;
 use Webimpian\LogCentral\Support\Scrubber;
 use Webimpian\LogCentral\Support\TraceId;
@@ -73,7 +74,9 @@ class CentralLogHandler extends AbstractProcessingHandler
         self::$buffer = [];
 
         rescue(function () use ($rows) {
-            dispatch(new ShipLogBatch($rows))->onQueue(config('log-central.queue'));
+            if (! Buffer::tryPush('logs', $rows)) {
+                dispatch(new ShipLogBatch($rows))->onQueue(config('log-central.queue'));
+            }
         }, null, false);
     }
 

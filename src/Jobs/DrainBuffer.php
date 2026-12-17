@@ -1,0 +1,37 @@
+<?php
+
+namespace Webimpian\LogCentral\Jobs;
+
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Queue\InteractsWithQueue;
+use Webimpian\LogCentral\Support\Buffer;
+
+class DrainBuffer implements ShouldQueue
+{
+    use InteractsWithQueue, Queueable;
+
+    // Log Central's ingest maximum per call (MAX_BATCH in its IngestController).
+    private const BATCH = 1000;
+
+    public string $kind;
+
+    public string $app;
+
+    public function __construct(string $kind, string $app)
+    {
+        $this->kind = $kind;
+        $this->app = $app;
+    }
+
+    public function handle(): void
+    {
+        // Disarm before taking: a later push queues the next drain, an earlier one is taken below.
+        Buffer::disarm($this->kind, $this->app);
+
+        while ($rows = Buffer::take($this->kind, $this->app, self::BATCH)) {
+            dispatch($this->kind === 'requests' ? new ShipApiRequestBatch($rows) : new ShipLogBatch($rows))
+                ->onQueue(config('log-central.queue'));
+        }
+    }
+}

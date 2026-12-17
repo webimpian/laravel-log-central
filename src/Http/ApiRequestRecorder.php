@@ -8,6 +8,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Webimpian\LogCentral\Jobs\ShipApiRequestBatch;
+use Webimpian\LogCentral\Support\Buffer;
 use Webimpian\LogCentral\Support\ErrorPayload;
 use Webimpian\LogCentral\Support\Scrubber;
 use Webimpian\LogCentral\Support\TraceId;
@@ -108,7 +109,9 @@ class ApiRequestRecorder
         self::$buffer = [];
 
         rescue(function () use ($rows) {
-            dispatch(new ShipApiRequestBatch($rows))->onQueue(config('log-central.queue'));
+            if (! Buffer::tryPush('requests', $rows)) {
+                dispatch(new ShipApiRequestBatch($rows))->onQueue(config('log-central.queue'));
+            }
         }, null, false);
     }
 

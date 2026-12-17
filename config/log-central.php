@@ -57,6 +57,15 @@ return [
      */
     'queue' => env('CENTRAL_LOG_QUEUE'),
 
+    /*
+     * For busy apps: a Redis connection name. Log entries and API records then
+     * collect in Redis and one job per buffer_seconds ships them, instead of a
+     * job per request. Null keeps a job per request.
+     */
+    'buffer' => env('CENTRAL_LOG_BUFFER'),
+
+    'buffer_seconds' => (int) env('CENTRAL_LOG_BUFFER_SECONDS', 60),
+
     'packages' => env('CENTRAL_LOG_PACKAGES', true),
 
     /*
