@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Redis;
 use Webimpian\LogCentral\Jobs\DrainBuffer;
 use Webimpian\LogCentral\Jobs\ShipLogBatch;
 use Webimpian\LogCentral\Jobs\ShipPerformanceBatch;
+use Webimpian\LogCentral\Performance\BrowserTimings;
 use Webimpian\LogCentral\Performance\Monitor;
 use Webimpian\LogCentral\Performance\Settings;
 use Webimpian\LogCentral\Performance\Sql;
@@ -223,3 +224,62 @@ it('removes values from SQL', function (string $sql, string $driver, string $exp
     ["select * from t where a = 'cut off secr", 'mysql', 'select * from t where a = ?'],
     ['select address2 from t1 where x = 0xFF and y = 1.5', 'mysql', 'select address2 from t1 where x = ? and y = ?'],
 ]);
+
+function page(string $path = 'shop/ali', array $headers = [], string $html = '<html><body>Hi</body></html>'): array
+{
+    $request = Request::create("https://shop.test/{$path}", 'GET');
+    $route = new \Illuminate\Routing\Route('GET', 'shop/{slug}', fn () => '');
+    $request->setRouteResolver(fn () => $route);
+    $response = new Response($html, 200, array_merge(['Content-Type' => 'text/html; charset=UTF-8'], $headers));
+    $response->original = 'the view';
+    (new ReflectionMethod(BrowserTimings::class, 'addScript'))->invoke(null, $request, $response);
+
+    return [$response->getContent(), $response];
+}
+
+it('adds one script before the end of a chosen page', function () {
+    [$html, $response] = page();
+
+    expect($html)->toMatch('#^<html><body>Hi<script src="/_lc/timings\?\d+" data-p="/shop/\{slug\}" data-s="[0-9a-f]{16}" defer></script></body></html>$#');
+    expect($response->original)->toBe('the view');
+});
+
+it('leaves every other page exactly as it was', function (string $path, array $headers, string $html) {
+    expect(page($path, $headers, $html)[0])->toBe($html);
+})->with([
+    'not chosen' => ['checkout', [], '<body></body>'],
+    'JSON' => ['shop/a', ['Content-Type' => 'application/json'], '{"a":"</body>"}'],
+    'part of a page' => ['shop/a', [], '<div></div>'],
+    'fixed length' => ['shop/a', ['Content-Length' => '13'], '<body></body>'],
+    'policy without us' => ['shop/a', ['Content-Security-Policy' => "script-src 'nonce-x'"], '<body></body>'],
+    'trial policy without us' => ['shop/a', ['Content-Security-Policy' => "script-src 'self'", 'Content-Security-Policy-Report-Only' => "script-src 'nonce-x'"], '<body></body>'],
+    'policy without connections' => ['shop/a', ['Content-Security-Policy' => "script-src 'self'; connect-src https://a.test"], '<body></body>'],
+]);
+
+it('accepts timings only for pages it signed', function () {
+    Queue::fake([DrainBuffer::class]);
+    preg_match('/data-s="(\w+)"/', page()[0], $match);
+
+    $send = function (array $data, array $server = []) {
+        $request = Request::create('https://shop.test/_lc/timings', 'POST', [], [], [], $server + ['REMOTE_ADDR' => '203.0.113.9', 'HTTP_USER_AGENT' => 'Mozilla Chrome/140 Safari/537'], json_encode($data));
+
+        return (new BrowserTimings)->handle($request, fn () => throw new RuntimeException('reached the app'))->getStatusCode();
+    };
+
+    $good = ['p' => '/shop/{slug}', 's' => $match[1], 'lcp' => 1200.4, 'cls' => 0.02, 'm' => 1, 'calls' => [['/livewire/update', 400]]];
+
+    expect($send($good))->toBe(204)
+        ->and($send(['s' => 'wrong'] + $good))->toBe(204)
+        ->and($send($good, ['HTTP_SEC_FETCH_SITE' => 'cross-site']))->toBe(204)
+        ->and($send(['lcp' => ['x'], 'calls' => 'x'] + $good))->toBe(204);
+
+    expect(timings())->toHaveCount(2)
+        ->and(timings()[0])->toMatchArray(['type' => 'browser', 'name' => '/shop/{slug}', 'lcp_ms' => 1200.4, 'device' => 'mobile', 'browser' => 'Chrome'])
+        ->and(timings()[1]['lcp_ms'])->toBe(0);
+
+    foreach (range(1, 60) as $n) {
+        $send($good);
+    }
+
+    expect(count(timings()))->toBeLessThanOrEqual(30);
+});

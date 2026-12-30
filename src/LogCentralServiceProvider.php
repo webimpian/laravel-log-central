@@ -14,6 +14,7 @@ use Webimpian\LogCentral\Console\ShipPackagesCommand;
 use Webimpian\LogCentral\Http\ApiRequestRecorder;
 use Webimpian\LogCentral\Listeners\ShipExceptionListener;
 use Webimpian\LogCentral\Logging\CentralLogHandler;
+use Webimpian\LogCentral\Performance\BrowserTimings;
 use Webimpian\LogCentral\Performance\Monitor;
 
 class LogCentralServiceProvider extends ServiceProvider
@@ -83,6 +84,7 @@ class LogCentralServiceProvider extends ServiceProvider
         }
 
         Monitor::boot($this->app);
+        BrowserTimings::boot($this->app);
     }
 
     private function enabled(): bool

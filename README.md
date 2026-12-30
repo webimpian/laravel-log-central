@@ -125,6 +125,7 @@ Off until you switch it on for the app in Log Central (Apps → Settings → Per
 
 - **Server timings:** requests, queued jobs and commands, with their database queries and calls made through Laravel's HTTP client. A random sample is recorded, plus everything slow or failed.
 - **Your own Guzzle clients and SDKs:** Laravel can't see their calls. Add the timer to the client's handler stack: `$stack->push(\Webimpian\LogCentral\Performance\Monitor::guzzle())`.
+- **Browser timings:** on the pages you list, a sample of page views gets one small script (`/_lc/timings`) that measures loading, response to clicks and layout jumps.
 - **Privacy:** queries are stored without their values, calls to other services as host only, and nothing about the visitor except device type and browser name.
 - **Safety:** timings are stored after the response. If Redis is slow or down, collection stops for a minute and the data is dropped. Nothing is retried or logged.
 
