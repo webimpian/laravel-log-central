@@ -10,6 +10,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Throwable;
+use Webimpian\LogCentral\Performance\Settings;
 
 trait ShipsToLogCentral
 {
@@ -74,7 +75,7 @@ trait ShipsToLogCentral
             $request->connectTimeout(5);
         }
 
-        $request->post($url, $payload)->throw();
+        Settings::remember($request->post($url, $payload)->throw()->json());
     }
 
     /**
@@ -91,7 +92,7 @@ trait ShipsToLogCentral
             );
         }
 
-        $this->guzzleClient()->request('POST', $url, [
+        $response = $this->guzzleClient()->request('POST', $url, [
             'json' => $payload,
             'headers' => [
                 'Authorization' => 'Bearer '.config('log-central.token'),
@@ -102,6 +103,8 @@ trait ShipsToLogCentral
             'connect_timeout' => 5,
             'http_errors' => true,
         ]);
+
+        Settings::remember(json_decode((string) $response->getBody(), true));
     }
 
     protected function guzzleClient(): GuzzleClient

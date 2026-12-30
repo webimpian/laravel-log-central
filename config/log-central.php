@@ -73,6 +73,9 @@ return [
 
     'buffer_seconds' => (int) env('CENTRAL_LOG_BUFFER_SECONDS', 60),
 
+    // Switched on in Log Central; false keeps it off here.
+    'performance' => env('CENTRAL_LOG_PERFORMANCE', true),
+
     'packages' => env('CENTRAL_LOG_PACKAGES', true),
 
     /*

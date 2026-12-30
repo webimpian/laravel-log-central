@@ -80,6 +80,7 @@ php artisan vendor:publish --tag=log-central-config
 | `CENTRAL_LOG_QUEUE` | default queue | Queue name for shipping jobs |
 | `CENTRAL_LOG_BUFFER` | the queue's Redis connection | Redis connection to buffer log entries and API records in; empty queues a job per request ([Buffer in Redis](#buffer-in-redis)) |
 | `CENTRAL_LOG_BUFFER_SECONDS` | `60` | How long buffered entries wait before one job ships them |
+| `CENTRAL_LOG_PERFORMANCE` | `true` | `false` keeps performance timings off here, whatever is chosen in Log Central ([Performance](#performance)) |
 | `CENTRAL_LOG_PACKAGES` | `true` | Send the installed package versions once a day for vulnerability checks |
 | `CENTRAL_LOG_VERIFY_SSL` | `true` | Set `false` only for a local or self-signed Log Central server |
 | `CENTRAL_LOG_ENABLED` | `true` | Master switch (set `false` in testing) |
@@ -117,6 +118,17 @@ Errors are never buffered.
 | `Log::...()` on an unlisted channel | ❌ file only |
 | Request to a matched `api/*` path | ✅ as API request |
 | Exception silently swallowed without `report()` | ❌ |
+
+## Performance
+
+Off until you switch it on for the app in Log Central (Apps → Settings → Performance). Changes reach the app in a few minutes, with no deploy. Needs the [Redis buffer](#buffer-in-redis) and Log Central v1.36.0+.
+
+- **Server timings:** requests, queued jobs and commands, with their database queries and calls made through Laravel's HTTP client. A random sample is recorded, plus everything slow or failed.
+- **Your own Guzzle clients and SDKs:** Laravel can't see their calls. Add the timer to the client's handler stack: `$stack->push(\Webimpian\LogCentral\Performance\Monitor::guzzle())`.
+- **Privacy:** queries are stored without their values, calls to other services as host only, and nothing about the visitor except device type and browser name.
+- **Safety:** timings are stored after the response. If Redis is slow or down, collection stops for a minute and the data is dropped. Nothing is retried or logged.
+
+Not supported on Octane.
 
 ## Vulnerable packages
 

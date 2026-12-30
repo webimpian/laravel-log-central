@@ -14,6 +14,7 @@ use Webimpian\LogCentral\Console\ShipPackagesCommand;
 use Webimpian\LogCentral\Http\ApiRequestRecorder;
 use Webimpian\LogCentral\Listeners\ShipExceptionListener;
 use Webimpian\LogCentral\Logging\CentralLogHandler;
+use Webimpian\LogCentral\Performance\Monitor;
 
 class LogCentralServiceProvider extends ServiceProvider
 {
@@ -36,6 +37,7 @@ class LogCentralServiceProvider extends ServiceProvider
         $this->wrapChannels();
         $this->registerApiRecorder();
         $this->registerPackageReport();
+        $this->registerPerformance();
 
         Event::listen(MessageLogged::class, ShipExceptionListener::class);
     }
@@ -71,6 +73,16 @@ class LogCentralServiceProvider extends ServiceProvider
         $kernel->pushMiddleware(ApiRequestRecorder::class);
 
         DB::listen(fn (QueryExecuted $query) => ApiRequestRecorder::recordQuery((float) $query->time));
+    }
+
+    private function registerPerformance(): void
+    {
+        // Timings need a fresh process per request.
+        if (! config('log-central.performance') || isset($_SERVER['LARAVEL_OCTANE'])) {
+            return;
+        }
+
+        Monitor::boot($this->app);
     }
 
     private function enabled(): bool
