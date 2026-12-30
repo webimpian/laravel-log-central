@@ -39,6 +39,12 @@ return [
     'api_paths' => env('CENTRAL_LOG_API_PATHS', 'api/*'),
 
     /*
+     * "refused" also records web requests answered 403, 404 or 405, so Log Central
+     * can spot scanners. Empty records none. Only works with a buffer (below).
+     */
+    'web_requests' => env('CENTRAL_LOG_WEB_REQUESTS', 'refused'),
+
+    /*
      * Which response bodies to include with recorded API requests:
      * "all", "failed" (status >= 400 only), or "none". Bodies are JSON-only,
      * scrubbed, and truncated to 4 KB.

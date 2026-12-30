@@ -144,3 +144,11 @@ it('records nothing when api paths are empty', function () {
 
     Queue::assertNothingPushed();
 });
+
+it('records no web requests without a buffer, so a scanner cannot flood the queue', function () {
+    Queue::fake();
+    $this->get('wp-login.php')->assertNotFound();
+    ApiRequestRecorder::flush();
+
+    Queue::assertNothingPushed();
+});

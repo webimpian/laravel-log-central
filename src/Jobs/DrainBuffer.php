@@ -30,8 +30,19 @@ class DrainBuffer implements ShouldQueue
         Buffer::disarm($this->kind, $this->app);
 
         while ($rows = Buffer::take($this->kind, $this->app, self::BATCH)) {
-            dispatch($this->kind === 'requests' ? new ShipApiRequestBatch($rows) : new ShipLogBatch($rows))
-                ->onQueue(config('log-central.queue'));
+            dispatch($this->job($rows))->onQueue(config('log-central.queue'));
+        }
+    }
+
+    private function job(array $rows): ShouldQueue
+    {
+        switch ($this->kind) {
+            case 'requests':
+                return new ShipApiRequestBatch($rows);
+            case 'web':
+                return new ShipWebRequestBatch($rows);
+            default:
+                return new ShipLogBatch($rows);
         }
     }
 }

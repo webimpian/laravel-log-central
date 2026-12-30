@@ -58,7 +58,7 @@ class LogCentralServiceProvider extends ServiceProvider
 
     private function registerApiRecorder(): void
     {
-        if (trim((string) config('log-central.api_paths')) === '') {
+        if (trim((string) config('log-central.api_paths')) === '' && ! config('log-central.web_requests')) {
             return;
         }
 

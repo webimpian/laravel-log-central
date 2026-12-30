@@ -74,6 +74,7 @@ php artisan vendor:publish --tag=log-central-config
 | `CENTRAL_LOG_APP` | slug of `app.name` | Must match the slug registered on Log Central |
 | `CENTRAL_LOG_CHANNELS` | `*` | Channels to ship; `*` = all (exceptions ship regardless) |
 | `CENTRAL_LOG_API_PATHS` | `api/*` | Paths whose API traffic is recorded; empty disables monitoring |
+| `CENTRAL_LOG_WEB_REQUESTS` | `refused` | Also records web requests answered 403, 404 or 405, to spot scanners. Needs `CENTRAL_LOG_BUFFER`; empty records none |
 | `CENTRAL_LOG_API_RESPONSE` | `all` | Response bodies to include: `all`, `failed` (4xx/5xx only), or `none` |
 | `CENTRAL_LOG_API_PAYLOAD` | `all` | Request payloads to include: `all`, `failed` (4xx/5xx only), or `none` |
 | `CENTRAL_LOG_QUEUE` | default queue | Queue name for shipping jobs |

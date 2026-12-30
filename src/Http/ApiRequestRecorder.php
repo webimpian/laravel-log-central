@@ -28,6 +28,8 @@ class ApiRequestRecorder
     /** @var list<array<string, mixed>> */
     private static array $buffer = [];
 
+    private static array $webRequests = [];
+
     private static bool $flushRegistered = false;
 
     private static bool $counting = false;
@@ -62,6 +64,8 @@ class ApiRequestRecorder
     public function terminate(Request $request, Response $response): void
     {
         if (! $this->shouldRecord($request)) {
+            $this->recordWebRequest($request, $response);
+
             return;
         }
 
@@ -99,8 +103,44 @@ class ApiRequestRecorder
         }, null, false);
     }
 
+    private function recordWebRequest(Request $request, Response $response): void
+    {
+        // Without the buffer a scanner would queue a job per request.
+        if (config('log-central.web_requests') !== 'refused' || blank(config('log-central.buffer')) || ! in_array($response->getStatusCode(), [403, 404, 405], true)) {
+            return;
+        }
+
+        rescue(function () use ($request, $response) {
+            self::$webRequests[] = [
+                'timestamp' => now('UTC')->format('Y-m-d H:i:s.v'),
+                'app' => ErrorPayload::appSlug(),
+                'host' => $request->getHost(),
+                'method' => $request->method(),
+                'path' => mb_strcut($request->path(), 0, self::MAX_AGENT_BYTES),
+                'status' => $response->getStatusCode(),
+                'user_id' => (string) rescue(fn () => optional($request->user())->getAuthIdentifier(), '', false),
+                'ip' => (string) $request->ip(),
+                'country' => (string) $request->headers->get('CF-IPCountry', ''),
+                'user_agent' => mb_strcut((string) $request->userAgent(), 0, self::MAX_AGENT_BYTES),
+            ];
+
+            if (count(self::$webRequests) >= self::MAX_BUFFER) {
+                self::flush();
+            }
+
+            self::registerFlush();
+        }, null, false);
+    }
+
     public static function flush(): void
     {
+        if (self::$webRequests !== []) {
+            $rows = self::$webRequests;
+            self::$webRequests = [];
+
+            Buffer::tryPush('web', $rows);
+        }
+
         if (self::$buffer === []) {
             return;
         }

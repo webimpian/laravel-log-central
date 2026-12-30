@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
@@ -8,6 +9,7 @@ use Webimpian\LogCentral\Http\ApiRequestRecorder;
 use Webimpian\LogCentral\Jobs\DrainBuffer;
 use Webimpian\LogCentral\Jobs\ShipApiRequestBatch;
 use Webimpian\LogCentral\Jobs\ShipLogBatch;
+use Webimpian\LogCentral\Jobs\ShipWebRequestBatch;
 use Webimpian\LogCentral\Logging\CentralLogHandler;
 use Webimpian\LogCentral\Support\Buffer;
 
@@ -162,3 +164,40 @@ it('ships a job per request when no buffer is configured', function () {
     Queue::assertPushed(ShipLogBatch::class, 1);
     expect(buffered('logs'))->toBe([]);
 });
+
+it('collects refused web requests apart from API requests', function () {
+    Queue::fake();
+    Route::get('home', fn () => 'ok');
+    Route::get('closed', fn () => abort(403));
+
+    $this->get('wp-login.php', ['CF-IPCountry' => 'US', 'User-Agent' => 'scanner'])->assertNotFound();
+    $this->get('closed')->assertForbidden();
+    $this->get('home')->assertSuccessful();
+    $this->get('api/missing')->assertNotFound();
+    ApiRequestRecorder::flush();
+
+    expect(array_column(buffered('web'), 'path'))->toBe(['wp-login.php', 'closed'])
+        ->and(buffered('web')[0])->toMatchArray(['status' => 404, 'country' => 'US', 'user_agent' => 'scanner', 'ip' => '127.0.0.1', 'user_id' => ''])
+        ->and(array_column(buffered('requests'), 'path'))->toBe(['api/missing']);
+
+    (new DrainBuffer('web', 'test-app'))->handle();
+    Queue::assertPushed(ShipWebRequestBatch::class, fn (ShipWebRequestBatch $job) => count($job->rows) === 2);
+
+    Http::fake();
+    (new ShipWebRequestBatch([['path' => 'wp-login.php']]))->handle();
+    Http::assertSent(fn ($request) => $request->url() === 'https://logs.example.test/api/web-requests');
+});
+
+it('records no web requests when that is switched off or Redis is down', function (array $config) {
+    config($config);
+    Queue::fake();
+
+    $this->get('wp-login.php')->assertNotFound();
+    ApiRequestRecorder::flush();
+
+    Queue::assertNothingPushed();
+    expect(buffered('web'))->toBe([]);
+})->with([
+    'off' => [['log-central.web_requests' => '']],
+    'Redis down' => [['log-central.buffer' => 'missing-connection']],
+]);
