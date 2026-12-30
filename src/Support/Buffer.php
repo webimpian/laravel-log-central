@@ -28,9 +28,23 @@ redis.call('LTRIM', KEYS[1], #rows, -1)
 return rows
 LUA;
 
+    public static function enabled(): bool
+    {
+        return filled(self::connectionName());
+    }
+
+    // A queue on Redis proves Redis works here, so the buffer is on by default there.
+    private static function connectionName(): ?string
+    {
+        $queue = config('queue.connections.'.config('queue.default'));
+
+        return config('log-central.buffer')
+            ?? (($queue['driver'] ?? null) === 'redis' ? $queue['connection'] ?? 'default' : null);
+    }
+
     public static function tryPush(string $kind, array $rows): bool
     {
-        if (blank(config('log-central.buffer'))) {
+        if (! self::enabled()) {
             return false;
         }
 
@@ -74,6 +88,6 @@ LUA;
 
     private static function connection(): Connection
     {
-        return app('redis')->connection(config('log-central.buffer'));
+        return app('redis')->connection(self::connectionName());
     }
 }

@@ -201,3 +201,25 @@ it('records no web requests when that is switched off or Redis is down', functio
     'off' => [['log-central.web_requests' => '']],
     'Redis down' => [['log-central.buffer' => 'missing-connection']],
 ]);
+
+it('buffers by default only when the queue is on Redis', function (array $config, bool $enabled) {
+    config($config);
+
+    expect(Buffer::enabled())->toBe($enabled);
+})->with([
+    'queue on Redis' => [['log-central.buffer' => null, 'queue.default' => 'redis'], true],
+    'queue elsewhere' => [['log-central.buffer' => null, 'queue.default' => 'database'], false],
+    'switched off' => [['log-central.buffer' => '', 'queue.default' => 'redis'], false],
+    'set by hand' => [['log-central.buffer' => 'default', 'queue.default' => 'database'], true],
+]);
+
+it('uses the Redis connection of the queue by default', function () {
+    config(['log-central.buffer' => null, 'queue.default' => 'redis', 'queue.connections.redis.connection' => 'default']);
+    Queue::fake();
+
+    Log::channel('payment_callback')->info('Callback received');
+    CentralLogHandler::flush();
+
+    expect(buffered('logs'))->toHaveCount(1);
+    Queue::assertNotPushed(ShipLogBatch::class);
+});

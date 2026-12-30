@@ -106,7 +106,7 @@ class ApiRequestRecorder
     private function recordWebRequest(Request $request, Response $response): void
     {
         // Without the buffer a scanner would queue a job per request.
-        if (config('log-central.web_requests') !== 'refused' || blank(config('log-central.buffer')) || ! in_array($response->getStatusCode(), [403, 404, 405], true)) {
+        if (config('log-central.web_requests') !== 'refused' || ! Buffer::enabled() || ! in_array($response->getStatusCode(), [403, 404, 405], true)) {
             return;
         }
 
