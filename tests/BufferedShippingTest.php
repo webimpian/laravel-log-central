@@ -165,6 +165,15 @@ it('ships a job per request when no buffer is configured', function () {
     expect(buffered('logs'))->toBe([]);
 });
 
+it('records the visitor behind Cloudflare, not Cloudflare', function () {
+    Queue::fake();
+    $this->withServerVariables(['REMOTE_ADDR' => '141.101.76.19'])->get('wp-login.php', ['CF-Connecting-IP' => '203.0.113.7']);
+    $this->withServerVariables(['REMOTE_ADDR' => '141.101.76.19'])->get('api/missing', ['CF-Connecting-IP' => '203.0.113.7']);
+    ApiRequestRecorder::flush();
+
+    expect(buffered('web')[0]['ip'])->toBe('203.0.113.7')->and(buffered('requests')[0]['ip'])->toBe('203.0.113.7');
+});
+
 it('collects refused web requests apart from API requests', function () {
     Queue::fake();
     Route::get('home', fn () => 'ok');

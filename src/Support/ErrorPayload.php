@@ -44,7 +44,7 @@ class ErrorPayload
             'method' => optional($request)->method() ?? 'CLI',
             'user_id' => is_numeric($userId) ? (int) $userId : 0,
             'user' => self::jsonObject($userDetails),
-            'ip' => (string) (optional($request)->ip() ?? ''),
+            'ip' => VisitorIp::of($request),
             'user_agent' => (string) (optional($request)->userAgent() ?? ''),
             'referrer' => (string) (optional($request)->header('referer') ?? ''),
             'input' => self::boundedJsonObject(Scrubber::scrub(optional($request)->input() ?? [])),

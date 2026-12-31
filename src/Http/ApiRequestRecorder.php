@@ -12,6 +12,7 @@ use Webimpian\LogCentral\Support\Buffer;
 use Webimpian\LogCentral\Support\ErrorPayload;
 use Webimpian\LogCentral\Support\Scrubber;
 use Webimpian\LogCentral\Support\TraceId;
+use Webimpian\LogCentral\Support\VisitorIp;
 
 /**
  * Records API requests during terminate(), after the response has been sent
@@ -81,7 +82,7 @@ class ApiRequestRecorder
                 'duration_ms' => $this->durationMs($request),
                 'user_id' => (string) (optional($request->user())->getAuthIdentifier() ?? ''),
                 'user' => $this->userObject($request),
-                'ip' => (string) $request->ip(),
+                'ip' => VisitorIp::of($request),
                 'hostname' => gethostname() ?: '',
                 'response' => $this->responseBody($response),
                 'payload' => $this->payloadBody($request, $response),
@@ -119,7 +120,7 @@ class ApiRequestRecorder
                 'path' => mb_strcut($request->path(), 0, self::MAX_AGENT_BYTES),
                 'status' => $response->getStatusCode(),
                 'user_id' => (string) rescue(fn () => optional($request->user())->getAuthIdentifier(), '', false),
-                'ip' => (string) $request->ip(),
+                'ip' => VisitorIp::of($request),
                 'country' => (string) $request->headers->get('CF-IPCountry', ''),
                 'user_agent' => mb_strcut((string) $request->userAgent(), 0, self::MAX_AGENT_BYTES),
             ];
